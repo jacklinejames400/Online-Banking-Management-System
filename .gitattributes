@@ -1,2 +1,157 @@
-# Auto detect text files and perform LF normalization
+#import json
+import os
+from datetime import datetime
+
+
+class BankManager:
+    def __init__(self, file_path='bank_data.json'):
+        self.file_path = file_path
+        self.data = self._initialize_storage()
+
+    def _initialize_storage(self):
+        if not os.path.exists(self.file_path):
+            initial_data = {
+                "users": {
+                    "ethanjames": {"name": "Ethan James", "pin": "1234", "balance": 5000.0, "history": []},
+                    "jacquelinemono": {"name": "Jacqueline Mono", "pin": "1234", "balance": 7000.0, "history": []},
+                    "jamesrajab": {"name": "James Rajab", "pin": "1234", "balance": 3000.0, "history": []},
+                    "amenjames": {"name": "Amen James", "pin": "1234", "balance": 4500.0, "history": []},
+                    "jonathan": {"name": "Jonathan", "pin": "1234", "balance": 1000.0, "history": []}
+                }
+            }
+            with open(self.file_path, 'w') as f:
+                json.dump(initial_data, f, indent=4)
+            return initial_data
+
+        with open(self.file_path, 'r') as f:
+            return json.load(f)
+
+    def save(self):
+        with open(self.file_path, 'w') as f:
+            json.dump(self.data, f, indent=4)
+
+    def log_transaction(self, username, action, amount, note=""):
+        entry = {
+            "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "action": action,
+            "amount": amount,
+            "note": note
+        }
+        self.data["users"][username]["history"].append(entry)
+        self.save()
+
+    # ---------- CORE FUNCTIONS ----------
+
+    def authenticate(self, username, pin):
+        username = username.lower().replace(" ", "")
+        user = self.data["users"].get(username)
+
+        if user and user["pin"] == pin:
+            return True
+        return False
+
+    def get_balance(self, username):
+        return self.data["users"][username]["balance"]
+
+    def deposit(self, username, amount):
+        if amount > 0:
+            self.data["users"][username]["balance"] += amount
+            self.log_transaction(username, "DEPOSIT", amount)
+            return True
+        return False
+
+    def withdraw(self, username, amount):
+        if 0 < amount <= self.data["users"][username]["balance"]:
+            self.data["users"][username]["balance"] -= amount
+            self.log_transaction(username, "WITHDRAW", amount)
+            return True
+        return False
+
+    def transfer(self, sender, receiver, amount):
+        receiver = receiver.lower().replace(" ", "")
+
+        if receiver not in self.data["users"]:
+            return False, "Receiver not found"
+
+        if amount <= 0:
+            return False, "Invalid amount"
+
+        if self.data["users"][sender]["balance"] < amount:
+            return False, "Insufficient balance"
+
+        # Transfer
+        self.data["users"][sender]["balance"] -= amount
+        self.data["users"][receiver]["balance"] += amount
+
+        self.log_transaction(sender, "TRANSFER-OUT", amount, f"To {receiver}")
+        self.log_transaction(receiver, "TRANSFER-IN", amount, f"From {sender}")
+
+        return True, "Transfer successful"
+
+
+# ---------- MAIN PROGRAM ----------
+
+def main():
+    bank = BankManager()
+
+    print("\n--- LOGIN ---")
+    username = input("Username: ")
+    pin = input("PIN: ")
+
+    if not bank.authenticate(username, pin):
+        print("Invalid credentials!")
+        return
+
+    username = username.lower().replace(" ", "")
+    print(f"\nWelcome {bank.data['users'][username]['name']}!")
+
+    while True:
+        print("\n--- MENU ---")
+        print("1. Check Balance")
+        print("2. Deposit")
+        print("3. Withdraw")
+        print("4. Transfer")
+        print("5. Transaction History")
+        print("6. Exit")
+
+        choice = input("Choose option: ")
+
+        if choice == '1':
+            print("Balance:", bank.get_balance(username))
+
+        elif choice == '2':
+            amount = float(input("Amount to deposit: "))
+            if bank.deposit(username, amount):
+                print("Deposit successful")
+            else:
+                print("Invalid amount")
+
+        elif choice == '3':
+            amount = float(input("Amount to withdraw: "))
+            if bank.withdraw(username, amount):
+                print("Withdrawal successful")
+            else:
+                print("Insufficient balance")
+
+        elif choice == '4':
+            receiver = input("Receiver username: ")
+            amount = float(input("Amount: "))
+            success, message = bank.transfer(username, receiver, amount)
+            print(message)
+
+        elif choice == '5':
+            history = bank.data["users"][username]["history"]
+            for tx in history:
+                print(tx)
+
+        elif choice == '6':
+            print("Goodbye!")
+            break
+
+        else:
+            print("Invalid option")
+
+
+if __name__ == "__main__":
+    main() Auto detect text files and perform LF normalization
 * text=auto
